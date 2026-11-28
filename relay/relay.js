@@ -22,8 +22,29 @@ function readBody(request) {
 // URL que aceita range em qualquer offset, necessaria para o Echo.
 const { execFile } = require('child_process');
 const RESOLVE_SCRIPT = path.join(__dirname, 'resolve_url.py');
+const STATION_SCRIPT = path.join(__dirname, 'station.py');
 const URL_CACHE_TTL = 4 * 60 * 60 * 1000;
+const STATION_CACHE_TTL = 24 * 60 * 60 * 1000;
 const urlCache = new Map();
+const stationCache = new Map();
+
+async function readStation(videoId, limit) {
+  const key = videoId + ':' + limit;
+  const cached = stationCache.get(key);
+  if (cached && Date.now() - cached.at < STATION_CACHE_TTL) return cached.data;
+  const data = await new Promise((resolve, reject) => {
+    execFile('/usr/bin/python3', [STATION_SCRIPT, videoId, String(limit)],
+      { timeout: 60000, maxBuffer: 400000 }, (error, stdout, stderr) => {
+        if (error) return reject(new Error('yt-dlp: ' + String(stderr || error.message).slice(0, 160)));
+        try { resolve(JSON.parse(stdout)); }
+        catch (parseError) { reject(new Error('yt-dlp: resposta invalida')); }
+      });
+  });
+  if (data && Array.isArray(data.tracks) && data.tracks.length) {
+    stationCache.set(key, { at: Date.now(), data });
+  }
+  return data;
+}
 async function resolveAudioUrl(videoId) {
   const cached = urlCache.get(videoId);
   if (cached && Date.now() - cached.at < URL_CACHE_TTL) return cached.data;
@@ -98,6 +119,12 @@ const server = http.createServer(async (request, response) => {
     const body = await readBody(request);
     if (request.url === '/resolve') { send(response, 200, await resolver.resolveTrack(body.videoId)); return; }
     if (request.url === '/search') { send(response, 200, { tracks: await resolver.searchTracks(body.query, body.limit || 5) }); return; }
+    const videoId = body.videoId;
+    if (request.url === '/station' && typeof videoId === 'string' && /^[A-Za-z0-9_-]{11}$/.test(videoId)) {
+      const limit = Math.min(80, Math.max(5, Number(body.limit) || 50));
+      send(response, 200, await readStation(videoId, limit));
+      return;
+    }
     send(response, 404, { error: 'not found' });
   } catch (error) { send(response, 500, { error: error.message }); }
 });

@@ -23,6 +23,12 @@ resolver.resolveTrack = async id => ({
   streamUrl: `https://example.com/${id}.m4a`
 });
 
+resolver.stationFor = async videoId => ([
+  { id: videoId, title: 'Raiz', artist: 'Artista' },
+  { id: 'station2', title: 'Segunda da estação', artist: 'Artista' },
+  { id: 'station3', title: 'Terceira da estação', artist: 'Artista' }
+]);
+
 const { buildSkill } = require('../lambda/index').__test;
 
 class MemoryAdapter {
@@ -47,9 +53,9 @@ function envelope(request) {
     session: {
       new: false,
       sessionId: 'SessionId.abc',
-      application: { applicationId: 'amzn1.ask.skill.test' },
+      application: { applicationId: 'amzn1.ask.skill.example' },
       attributes: {},
-      user: { userId: 'amzn1.ask.account.test' }
+      user: { userId: 'amzn1.ask.account.example' }
     },
     request: Object.assign({
       requestId: 'EdwRequestId.abc',
@@ -133,6 +139,76 @@ test('PlayArtistIntent usa o artista como busca', async () => {
   assert.ok(response.response.directives.some(d => d.type === 'AudioPlayer.Play'));
   assert.strictEqual(received, 'Ed Sheeran');
   resolver.playQuery = original;
+});
+
+test('StationFromSongIntent monta estação e fala', async () => {
+  const response = await skill.invoke(intent('StationFromSongIntent', { song: { name: 'song', value: 'Emaús' } }), {});
+  const directive = response.response.directives.find(d => d.type === 'AudioPlayer.Play');
+  assert.ok(directive, 'estação sem directive');
+  assert.strictEqual(directive.playBehavior, 'REPLACE_ALL');
+  assert.ok(response.response.outputSpeech.ssml.includes('Estação'), 'fala da estação ausente');
+  const attrs = await adapter.getAttributes(envelope({ type: 'LaunchRequest' }));
+  assert.strictEqual(attrs.player.station, true);
+  assert.strictEqual(attrs.player.seedId, 'vid1');
+  assert.strictEqual(attrs.player.queue.length, 3);
+});
+
+test('StationFromArtistIntent usa artista como semente', async () => {
+  const original = resolver.playQuery;
+  let received;
+  resolver.playQuery = async query => {
+    received = query;
+    return original(query);
+  };
+  const response = await skill.invoke(intent('StationFromArtistIntent', { artist: { name: 'artist', value: 'Ed Sheeran' } }), {});
+  assert.strictEqual(received, 'Ed Sheeran');
+  assert.ok(response.response.outputSpeech.ssml.includes('Estação de Ed Sheeran'));
+  resolver.playQuery = original;
+});
+
+test('PlaybackNearlyFinished enfileira sem avançar o índice salvo', async () => {
+  await skill.invoke(intent('StationFromSongIntent', { song: { name: 'song', value: 'Emaús' } }), {});
+  const response = await skill.invoke(envelope({ type: 'AudioPlayer.PlaybackNearlyFinished' }), {});
+  const directive = (response.response.directives || []).find(d => d.type === 'AudioPlayer.Play');
+  assert.ok(directive, 'enqueue da estação ausente');
+  assert.strictEqual(directive.playBehavior, 'ENQUEUE');
+  assert.ok(directive.audioItem.stream.token.startsWith('station2:1'));
+  const attrs = await adapter.getAttributes(envelope({ type: 'LaunchRequest' }));
+  assert.strictEqual(attrs.player.index, 0);
+});
+
+test('PlaybackStarted alinha o índice ao token', async () => {
+  await skill.invoke(envelope({ type: 'AudioPlayer.PlaybackStarted', token: 'station2:1' }), {});
+  const attrs = await adapter.getAttributes(envelope({ type: 'LaunchRequest' }));
+  assert.strictEqual(attrs.player.index, 1);
+  assert.strictEqual(attrs.player.current.id, 'station2');
+  assert.strictEqual(attrs.player.offsetMs, 0);
+});
+
+test('Estação renova a lista ao chegar ao fim', async () => {
+  await skill.invoke(intent('StationFromSongIntent', { song: { name: 'song', value: 'Emaús' } }), {});
+  const original = resolver.stationFor;
+  resolver.stationFor = async () => ([
+    { id: 'novo1', title: 'Nova', artist: 'A' },
+    { id: 'novo2', title: 'Nova 2', artist: 'A' }
+  ]);
+  await skill.invoke(envelope({ type: 'AudioPlayer.PlaybackStarted', token: 'station3:2' }), {});
+  const response = await skill.invoke(envelope({ type: 'AudioPlayer.PlaybackNearlyFinished' }), {});
+  const directive = (response.response.directives || []).find(d => d.type === 'AudioPlayer.Play');
+  assert.ok(directive, 'renovação sem enqueue');
+  assert.ok(directive.audioItem.stream.token.startsWith('novo1:0'));
+  const attrs = await adapter.getAttributes(envelope({ type: 'LaunchRequest' }));
+  assert.strictEqual(attrs.player.refreshes, 1);
+  assert.strictEqual(attrs.player.queue.length, 2);
+  resolver.stationFor = original;
+});
+
+test('AMAZON.StopIntent encerra a estação', async () => {
+  await skill.invoke(intent('StationFromSongIntent', { song: { name: 'song', value: 'Emaús' } }), {});
+  const response = await skill.invoke(intent('AMAZON.StopIntent'), {});
+  assert.ok(response.response.directives.some(d => d.type === 'AudioPlayer.Stop'));
+  const attrs = await adapter.getAttributes(envelope({ type: 'LaunchRequest' }));
+  assert.strictEqual(attrs.player.station, false);
 });
 
 (async () => {
