@@ -10,6 +10,7 @@ Use este guia quando precisar montar, consertar ou explicar a skill Mytube.
 - A skill não está publicada no catálogo. Mantenha assim.
 - Relay e proxy rodam como processos temporários. Se a máquina reiniciar, param.
 - Estação contínua ativa: `station.py` no relay e duas intents novas, uma por música e uma por artista.
+- Pedido comum de música cria a estação automaticamente. Não é preciso pedir uma lista.
 - A estação toca cinquenta faixas e renova a lista no fim. “pare” encerra.
 
 ## Pré-requisitos que costumam faltar
@@ -119,7 +120,7 @@ cd lambda && npm test
 | Busca vazia | Chave de API ausente | Preencha `YOUTUBE_API_KEY` |
 | Relay morre após reinício | Processo temporário | Transforme em serviço do sistema |
 | Estação para no fim da lista | Renovação falhou ou `station.py` ausente | Teste o endpoint `/station` no relay |
-| Estação repete a faixa | Fila curta de busca comum | Use a frase de estação |
+| Estação repete a faixa | Lista com poucas variações | Peça outra música como semente |
 
 ## Checklist final
 

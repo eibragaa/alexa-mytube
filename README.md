@@ -52,20 +52,20 @@ Se qualquer item estiver desmarcado, pare aqui. Volte depois de resolvê-lo.
 
 O nome de chamada tem duas palavras: **meu mytube**. Isto não é detalhe. Alexa exige duas palavras. Com uma palavra só, ela entrega seu pedido para outro serviço de música.
 
-Sem estação, a skill toca até cinco resultados da busca e para. Com estação, ela continua até você dizer “pare”.
+Sem estação, a skill tocava até cinco resultados da busca e parava. Agora qualquer pedido de música cria a estação. Ela continua até você dizer “pare”.
 
 ## A estação, passo a passo
 
 A estação é como ligar um rádio a partir de uma música.
 
-1. Você pede uma estação com uma música ou com um artista.
-2. A skill escolhe a primeira música encontrada como semente.
+1. Você pede uma música qualquer, ou uma estação de um artista.
+2. A skill usa a música encontrada como semente.
 3. O relay pede ao YouTube uma lista de faixas parecidas. A lista chega a cinquenta músicas.
 4. A skill toca uma atrás da outra, sem precisar de novos comandos.
 5. No fim da lista, ela busca outra leva e continua.
 6. Você diz “pare” quando quiser silêncio.
 
-Na estação por artista, a semente é a música mais popular do artista. O comando comum de música continua igual: toca até cinco resultados e para. A estação usa o arquivo `station.py` no relay. Sem ele, a skill volta para a fila curta.
+Na estação por artista, a semente é a música mais popular do artista. Não é preciso dizer “criar estação”. O comando “tocar nome da música” já cria a lista. A estação usa o arquivo `station.py` no relay. Sem ele, a skill volta para a fila curta.
 
 ## Estado atual
 
@@ -161,7 +161,7 @@ No simulador, fale “abrir meu mytube” primeiro. Depois fale “tocar Shape o
 
 No aparelho, espere um minuto após cada mudança. Fale “Alexa, abrir meu mytube”. Depois fale “tocar Shape of You”.
 
-Para testar a estação, fale “criar estação com Shape of You”. Diga “pare” para calar.
+Para testar, fale “tocar Shape of You”. A estação começa sozinha. Diga “pare” para calar.
 
 ## Erros comuns e consertos
 
@@ -179,7 +179,7 @@ A tabela a seguir relaciona cada sintoma à sua causa e ao conserto.
 | A skill não encontra músicas | Chave de API vazia | Preencha `YOUTUBE_API_KEY` |
 | O pedido cai em “não entendi” | Fala curta demais | Fale “tocar” antes do nome da música |
 | A estação para depois de algumas músicas | Falta `station.py` ou falha na renovação da lista | Confira o arquivo e o endpoint `/station` no relay |
-| A estação repete a mesma música | Comando de música comum, não de estação | Use “criar estação com” seguido do nome da música |
+| A estação repete a mesma música | Lista do YouTube com poucas variações | Peça outra música como semente |
 
 ## Instruções para agentes de IA
 
