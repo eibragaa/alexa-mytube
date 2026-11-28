@@ -6,6 +6,31 @@ Você pede a música em voz alta. O Echo Pop anota o pedido. A skill na nuvem de
 
 Nada de assinatura paga. Nada de cabos diferentes. Só uma skill pessoal, feita para uso doméstico.
 
+> **AVISO IMPORTANTE — LEIA ANTES DE COMEÇAR**
+>
+> Este projeto não funciona só com baixar e instalar.
+> Existem pré-requisitos obrigatórios. Sem eles, a skill pode até abrir e entender o pedido, mas fica em silêncio.
+> Confira cada item da lista abaixo antes de seguir para a receita.
+
+## Pré-requisitos obrigatórios
+
+Não pule esta lista. Cada item é necessário para o som chegar ao aparelho.
+
+- [ ] **Aparelho Echo em português do Brasil.** Echo Pop testado. Outros aparelhos ainda não testados. O aparelho precisa estar no Wi-Fi e vinculado à mesma conta Amazon da skill.
+- [ ] **Conta Amazon Developer.** É grátis. Use a mesma conta Amazon do aplicativo Alexa.
+- [ ] **Computador para o relay.** Pode ser Linux, Windows ou macOS. Precisa ter Node.js, Python e yt-dlp instalados. Precisa ficar ligado sempre que quiser ouvir música.
+- [ ] **Endereço de internet que o YouTube aceite.** IP residencial funciona. IP de datacenter costuma ser bloqueado. O relay não roda dentro da Lambda.
+- [ ] **HTTPS público na porta 443.** O relay escuta na porta 8766, mas a skill chama a porta 443. Use um túnel ou proxy com certificado válido. Sem isto, a nuvem não alcança o relay.
+- [ ] **Variáveis de ambiente preenchidas.** `RELAY_HOST`, `YTM_TOKEN`, `YOUTUBE_API_KEY` e `YTDLP_PATH`. As duas primeiras precisam estar iguais na skill e no relay.
+- [ ] **Frase secreta fora do repositório.** Arquivo `token.txt` ao lado de `relay.js`. Nunca envie esse arquivo para o GitHub.
+- [ ] **Dependências da Lambda.** `ask-sdk-core`, `ask-sdk-model`, `ask-sdk-s3-persistence-adapter` e `aws-sdk`. Instale com `npm install` dentro da pasta `lambda`.
+- [ ] **Interface Audio Player ativada.** Em Build, Interfaces, Audio Player. Salve e rode o build.
+- [ ] **Nome de chamada com duas palavras.** Use `meu mytube`. Depois reconstrua o modelo.
+- [ ] **Modelo de interação enviado.** Arquivo `pt-BR.json` enviado e build concluído com sucesso.
+- [ ] **Endereço do áudio pelo yt-dlp.** O endereço da API interna do YouTube corta o som em um minuto. O relay precisa usar `resolve_url.py`.
+
+Se qualquer item estiver desmarcado, pare aqui. Volte depois de resolvê-lo.
+
 ## O que você pode falar
 
 - “Alexa, abrir meu mytube”
@@ -49,14 +74,11 @@ O relay é um programinha que roda na sua máquina. Ele busca o endereço do áu
 
 Siga em ordem. Não pule etapas.
 
-### Passo 1 — Preparar a mesa
+### Passo 1 — Conferir os pré-requisitos
 
-Você precisa de:
+Volte à lista de pré-requisitos obrigatórios. Marque cada item antes de continuar.
 
-- um aparelho Echo conectado no Wi-Fi de casa;
-- uma conta Amazon Developer, que é grátis;
-- um computador ligado, com internet, para rodar o relay;
-- dez minutos de calma.
+Além disso, reserve dez minutos de calma.
 
 ### Passo 2 — Criar a skill
 
@@ -113,6 +135,7 @@ No aparelho, espere um minuto após cada mudança. Fale “Alexa, abrir meu mytu
 
 | Sintoma | Causa provável | Conserto |
 |---|---|---|
+| A skill abre, entende o pedido, mas não toca | Algum pré-requisito faltando | Revise a lista de pré-requisitos obrigatórios |
 | Alexa manda o pedido para Deezer ou Amazon Music | Nome de chamada com uma palavra só | Use duas palavras e reconstrua o modelo |
 | O aparelho recusa o som | Audio Player desligado | Ative em Build, Interfaces, Audio Player |
 | Nada aparece no aplicativo | Resposta só com áudio, sem fala | Deixe a skill falar “Tocando nome da música” junto com o áudio |
