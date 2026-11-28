@@ -10,6 +10,23 @@ Use este guia quando precisar montar, consertar ou explicar a skill Mytube.
 - A skill não está publicada no catálogo. Mantenha assim.
 - Relay e proxy rodam como processos temporários. Se a máquina reiniciar, param.
 
+## Pré-requisitos que costumam faltar
+
+Antes de qualquer diagnóstico, confirme estes itens. A ausência de um deles explica a maioria dos casos de skill que abre, entende o pedido, mas não toca.
+
+- Aparelho Echo no mesmo país e na mesma conta Amazon da skill.
+- Computador ligado com Node.js, Python e yt-dlp instalados.
+- Endereço de internet aceito pelo YouTube. IP de datacenter costuma ser bloqueado.
+- HTTPS público na porta 443 até o relay na porta 8766. Sem isto, a Lambda não alcança o relay.
+- `RELAY_HOST`, `YTM_TOKEN`, `YOUTUBE_API_KEY` e `YTDLP_PATH` preenchidos. Os dois primeiros precisam ser iguais na skill e no relay.
+- Arquivo `token.txt` fora do repositório.
+- Dependências npm instaladas dentro da pasta `lambda`.
+- Interface Audio Player ativada e build concluído com sucesso.
+- Nome de chamada com duas palavras e modelo reconstruído.
+- Arquivo `resolve_url.py` em uso no relay, no lugar do endereço da API interna.
+
+Não prossiga com mudanças de código enquanto qualquer item estiver em falta.
+
 ## Regras de ouro
 
 1. Não escreva token, chave, identificador de conta, endereço de rede ou dado pessoal em arquivo versionado.
@@ -72,6 +89,7 @@ cd lambda && npm test
 
 | Erro | Causa | Ação |
 |---|---|---|
+| Skill abre, entende o pedido, mas não toca | Pré-requisito faltando | Confira a lista de pré-requisitos acima |
 | `Invalid Directive` no aparelho | Audio Player não declarado | Ative a interface e rode o build |
 | Pedido vai para outro serviço | Nome de chamada curto | Use duas palavras |
 | Nenhuma mensagem no aplicativo | Falta fala na resposta | Inclua uma frase com o título |
@@ -83,6 +101,7 @@ cd lambda && npm test
 
 ## Checklist final
 
+- [ ] Todos os pré-requisitos da lista acima confirmados.
 - [ ] Deploy e modelo com estado de sucesso.
 - [ ] Audio Player presente no manifesto.
 - [ ] Nome de chamada com duas palavras.
