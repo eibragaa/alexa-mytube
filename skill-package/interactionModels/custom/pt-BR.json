@@ -43,6 +43,44 @@
           ]
         },
         {
+          "name": "StationFromSongIntent",
+          "slots": [
+            {
+              "name": "song",
+              "type": "AMAZON.SearchQuery",
+              "samples": []
+            }
+          ],
+          "samples": [
+            "criar estação com a música {song}",
+            "criar estação com {song}",
+            "fazer uma estação com {song}",
+            "estação com a música {song}",
+            "estação baseada em {song}",
+            "tocar estação da música {song}",
+            "rádio da música {song}"
+          ]
+        },
+        {
+          "name": "StationFromArtistIntent",
+          "slots": [
+            {
+              "name": "artist",
+              "type": "AMAZON.Artist",
+              "samples": []
+            }
+          ],
+          "samples": [
+            "criar estação do artista {artist}",
+            "criar estação de {artist}",
+            "fazer uma estação de {artist}",
+            "estação do artista {artist}",
+            "tocar estação de {artist}",
+            "rádio do artista {artist}",
+            "estação de músicas de {artist}"
+          ]
+        },
+        {
           "name": "NextIntent",
           "slots": [],
           "samples": [

@@ -76,6 +76,12 @@ async function resolveTrack(videoId) {
   return result;
 }
 
+async function stationFor(videoId, limit) {
+  if (!videoId) return [];
+  const result = await postJson('/station', { videoId: videoId, limit: limit || 50 });
+  return (result && result.tracks) || [];
+}
+
 async function playQuery(query) {
   const tracks = await searchTracks(query, 5);
   if (!tracks.length) return null;
@@ -94,4 +100,4 @@ async function playQuery(query) {
 
 function clearCache() { cache.clear(); }
 
-module.exports = { cleanQuery, searchTracks, resolveTrack, playQuery, clearCache };
+module.exports = { cleanQuery, searchTracks, resolveTrack, playQuery, stationFor, clearCache };
