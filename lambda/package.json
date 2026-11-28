@@ -1,0 +1,18 @@
+{
+  "name": "lambda",
+  "version": "1.0.0",
+  "description": "Skill Alexa pessoal para YouTube Music",
+  "main": "index.js",
+  "scripts": {
+    "test": "node ../test/skill.test.js",
+    "test:live": "node ../test/live-resolver.js"
+  },
+  "keywords": [],
+  "type": "commonjs",
+  "dependencies": {
+    "ask-sdk-core": "^2.14.0",
+    "ask-sdk-model": "^1.86.0",
+    "ask-sdk-s3-persistence-adapter": "^2.14.0",
+    "aws-sdk": "^2.1693.0"
+  }
+}
