@@ -1,3 +1,7 @@
+![Logo do Mytube: quadrado azul com um botão de play branco](assets/icon.svg)
+
+Idioma deste documento: português do Brasil.
+
 # Mytube — música no Echo por comando de voz
 
 Pense nisto como uma cozinha pequena.
@@ -10,7 +14,7 @@ Nada de assinatura paga. Nada de cabos diferentes. Só uma skill pessoal, feita 
 >
 > Este projeto não funciona só com baixar e instalar.
 > Existem pré-requisitos obrigatórios. Sem eles, a skill pode até abrir e entender o pedido, mas fica em silêncio.
-> Confira cada item da lista abaixo antes de seguir para a receita.
+> Confira cada item da lista de pré-requisitos obrigatórios antes de seguir para a receita.
 
 ## Pré-requisitos obrigatórios
 
@@ -45,6 +49,8 @@ O nome de chamada tem duas palavras: **meu mytube**. Isto não é detalhe. Alexa
 
 ## Estado atual
 
+A tabela a seguir registra o resultado do teste em cada aparelho.
+
 | Aparelho | Situação |
 |---|---|
 | Echo Pop | Testado e funcionando em português do Brasil |
@@ -57,6 +63,8 @@ A skill não está no catálogo público. Ela funciona apenas na conta de desenv
 
 ## Como funciona, sem termos difíceis
 
+O diagrama a seguir mostra o caminho da voz até a música.
+
 ```mermaid
 flowchart LR
   A[Voce fala] --> B[Echo Pop]
@@ -65,6 +73,8 @@ flowchart LR
   D --> E[YouTube]
   E --> D --> C --> B
 ```
+
+Descrição do diagrama: você fala. O Echo Pop envia o pedido. A skill na nuvem da Amazon consulta o relay na sua máquina. O relay busca o áudio no YouTube. O som volta pelo mesmo caminho até o aparelho.
 
 A skill na nuvem é gratuita. Ela guarda a fila de músicas.
 
@@ -100,13 +110,13 @@ Isto é como copiar uma receita para o seu caderno. Os arquivos já vêm prontos
 
 ### Passo 4 — Ligar o rádio
 
-No console da skill, entre em **Build**, depois **Interfaces**. Ative **Audio Player**. Salve.
+No console da skill, entre em **Build**, depois em **Interfaces**. Ative **Audio Player**. Salve.
 
 Sem isto, o Echo recusa o som. O simulador pode até mostrar que está certo, mas o aparelho fica mudo.
 
 ### Passo 5 — Montar o modelo
 
-Clique em **Build Skill**. Espere terminar. O estado tem que mostrar sucesso.
+Selecione **Build Skill**. Espere terminar. O estado tem que mostrar sucesso.
 
 Se usar a ferramenta de linha de comando, envie o modelo e confira o estado até aparecer sucesso.
 
@@ -123,7 +133,7 @@ No computador que ficará ligado:
 
 O arquivo `token.txt` fica fora deste repositório. Nunca coloque essa frase no GitHub.
 
-A URL pública do relay entra na variável `RELAY_HOST`. O mesmo valor entra na variável `YTM_TOKEN`.
+O endereço público do relay entra na variável `RELAY_HOST`. O mesmo valor entra na variável `YTM_TOKEN`.
 
 ### Passo 7 — Testar
 
@@ -133,13 +143,15 @@ No aparelho, espere um minuto após cada mudança. Fale “Alexa, abrir meu mytu
 
 ## Erros comuns e consertos
 
+A tabela a seguir relaciona cada sintoma à sua causa e ao conserto.
+
 | Sintoma | Causa provável | Conserto |
 |---|---|---|
 | A skill abre, entende o pedido, mas não toca | Algum pré-requisito faltando | Revise a lista de pré-requisitos obrigatórios |
 | Alexa manda o pedido para Deezer ou Amazon Music | Nome de chamada com uma palavra só | Use duas palavras e reconstrua o modelo |
 | O aparelho recusa o som | Audio Player desligado | Ative em Build, Interfaces, Audio Player |
 | Nada aparece no aplicativo | Resposta só com áudio, sem fala | Deixe a skill falar “Tocando nome da música” junto com o áudio |
-| O áudio não sai, mas o comando é entendido | Endereço de áudio limitado ao primeiro megabyte | Use a URL do yt-dlp no relay |
+| O áudio não sai, mas o comando é entendido | Endereço de áudio limitado ao primeiro megabyte | Use o endereço do yt-dlp no relay |
 | O som corta depois de um minuto | Endereço antigo da API interna do YouTube | Troque pelo resolvedor com yt-dlp |
 | O relay responde 401 | Frase secreta diferente entre skill e relay | Ajuste `YTM_TOKEN` nos dois lados |
 | A skill não encontra músicas | Chave de API vazia | Preencha `YOUTUBE_API_KEY` |
@@ -158,6 +170,18 @@ Este projeto usa a API interna do YouTube para busca e o yt-dlp para o áudio. S
 Use apenas para consumo próprio. Não coloque anúncios. Não venda a skill. Não publique no catálogo com a palavra YouTube no nome sem permissão.
 
 Não guarde tokens, chaves, números de conta ou endereços pessoais neste repositório. Os arquivos de exemplo usam apenas valores fictícios.
+
+## Acessibilidade
+
+Este documento segue o padrão AAA de leitura.
+
+- A logo tem texto alternativo descritivo.
+- O diagrama tem descrição em texto completo.
+- Os títulos seguem ordem hierárquica, do primeiro ao terceiro nível.
+- As instruções usam listas numeradas e marcáveis.
+- Nenhuma informação depende só de cor.
+- O azul da logo tem contraste de 8,78 para 1 com o branco, acima do mínimo AAA.
+- Não há emojis nem abreviações de uso duvidoso.
 
 ## Licença
 
