@@ -32,6 +32,7 @@ Não pule esta lista. Cada item é necessário para o som chegar ao aparelho.
 - [ ] **Nome de chamada com duas palavras.** Use `meu mytube`. Depois reconstrua o modelo.
 - [ ] **Modelo de interação enviado.** Arquivo `pt-BR.json` enviado e build concluído com sucesso.
 - [ ] **Endereço do áudio pelo yt-dlp.** O endereço da API interna do YouTube corta o som em um minuto. O relay precisa usar `resolve_url.py`.
+- [ ] **Arquivo da estação.** `station.py` precisa estar ao lado de `relay.js`. Ele monta as listas de faixas relacionadas.
 
 Se qualquer item estiver desmarcado, pare aqui. Volte depois de resolvê-lo.
 
@@ -44,8 +45,27 @@ Se qualquer item estiver desmarcado, pare aqui. Volte depois de resolvê-lo.
 - “anterior”
 - “pausar”
 - “continuar”
+- “criar estação com Shape of You”
+- “estação baseada em Emaús”
+- “criar estação de Ed Sheeran”
+- “pare”
 
 O nome de chamada tem duas palavras: **meu mytube**. Isto não é detalhe. Alexa exige duas palavras. Com uma palavra só, ela entrega seu pedido para outro serviço de música.
+
+Sem estação, a skill toca até cinco resultados da busca e para. Com estação, ela continua até você dizer “pare”.
+
+## A estação, passo a passo
+
+A estação é como ligar um rádio a partir de uma música.
+
+1. Você pede uma estação com uma música ou com um artista.
+2. A skill escolhe a primeira música encontrada como semente.
+3. O relay pede ao YouTube uma lista de faixas parecidas. A lista chega a cinquenta músicas.
+4. A skill toca uma atrás da outra, sem precisar de novos comandos.
+5. No fim da lista, ela busca outra leva e continua.
+6. Você diz “pare” quando quiser silêncio.
+
+Na estação por artista, a semente é a música mais popular do artista. O comando comum de música continua igual: toca até cinco resultados e para. A estação usa o arquivo `station.py` no relay. Sem ele, a skill volta para a fila curta.
 
 ## Estado atual
 
@@ -126,7 +146,7 @@ No computador que ficará ligado:
 
 1. Instale o Node.js.
 2. Instale o Python e o yt-dlp.
-3. Copie a pasta `relay` para um local permanente.
+3. Copie a pasta `relay` para um local permanente. Ela precisa conter `relay.js`, `resolve_url.py`, `station.py` e `proxy.js`.
 4. Crie um arquivo `token.txt` dentro dela com uma frase secreta sua.
 5. Rode `node relay.js`.
 6. Publique a porta 8766 em HTTPS com um túnel ou proxy seu.
@@ -140,6 +160,8 @@ O endereço público do relay entra na variável `RELAY_HOST`. O mesmo valor ent
 No simulador, fale “abrir meu mytube” primeiro. Depois fale “tocar Shape of You”.
 
 No aparelho, espere um minuto após cada mudança. Fale “Alexa, abrir meu mytube”. Depois fale “tocar Shape of You”.
+
+Para testar a estação, fale “criar estação com Shape of You”. Diga “pare” para calar.
 
 ## Erros comuns e consertos
 
@@ -156,6 +178,8 @@ A tabela a seguir relaciona cada sintoma à sua causa e ao conserto.
 | O relay responde 401 | Frase secreta diferente entre skill e relay | Ajuste `YTM_TOKEN` nos dois lados |
 | A skill não encontra músicas | Chave de API vazia | Preencha `YOUTUBE_API_KEY` |
 | O pedido cai em “não entendi” | Fala curta demais | Fale “tocar” antes do nome da música |
+| A estação para depois de algumas músicas | Falta `station.py` ou falha na renovação da lista | Confira o arquivo e o endpoint `/station` no relay |
+| A estação repete a mesma música | Comando de música comum, não de estação | Use “criar estação com” seguido do nome da música |
 
 ## Instruções para agentes de IA
 

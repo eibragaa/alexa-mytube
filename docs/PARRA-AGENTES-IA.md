@@ -9,6 +9,8 @@ Use este guia quando precisar montar, consertar ou explicar a skill Mytube.
 - Echo Pop testado e funcionando. Outros aparelhos ainda não testados.
 - A skill não está publicada no catálogo. Mantenha assim.
 - Relay e proxy rodam como processos temporários. Se a máquina reiniciar, param.
+- Estação contínua ativa: `station.py` no relay e duas intents novas, uma por música e uma por artista.
+- A estação toca cinquenta faixas e renova a lista no fim. “pare” encerra.
 
 ## Pré-requisitos que costumam faltar
 
@@ -24,6 +26,7 @@ Antes de qualquer diagnóstico, confirme estes itens. A ausência de um deles ex
 - Interface Audio Player ativada e build concluído com sucesso.
 - Nome de chamada com duas palavras e modelo reconstruído.
 - Arquivo `resolve_url.py` em uso no relay, no lugar do endereço da API interna.
+- Arquivo `station.py` ao lado de `relay.js`, com o endpoint `/station` protegido pelo mesmo token.
 
 Não prossiga com mudanças de código enquanto qualquer item estiver em falta.
 
@@ -34,6 +37,8 @@ Não prossiga com mudanças de código enquanto qualquer item estiver em falta.
 3. Não use agendamento externo. Use apenas agendamento da própria plataforma do agente.
 4. Não troque o resolvedor por uma versão que rode dentro da Lambda. O endereço da nuvem é bloqueado.
 5. Não confie no simulador para reprodução. Teste o endereço do áudio diretamente.
+6. Não avance o índice salvo da fila ao enfileirar. Avance quando `PlaybackStarted` chegar, lendo o número no token.
+7. Para estação, use a lista Mix do YouTube, com prefixo `RD` no identificador do vídeo. A lista de rádio do YouTube Music, com prefixo `RDAMVM`, falha com “tipo de lista não visível”.
 
 ## Ordem de trabalho
 
@@ -45,6 +50,7 @@ Não prossiga com mudanças de código enquanto qualquer item estiver em falta.
 6. Teste o relay com `curl -r 0-` e com um offset no meio do arquivo.
 7. Confirme status 206, tipo de conteúdo de áudio e tamanho total correto.
 8. Só então peça um teste no aparelho.
+9. Se o pedido for de estação, confirme que `/station` devolve cinquenta faixas e que o token de cada faixa tem o formato `identificador:indice`.
 
 ## Comandos de verificação
 
@@ -70,6 +76,17 @@ curl -4 -sS -D - -o /dev/null -r 2000000-2000099 \
 
 Resposta esperada: `HTTP/2 206`, `content-type: audio/mp4`, `content-range` com o tamanho total do arquivo.
 
+Lista da estação, protegida pelo mesmo token:
+
+```bash
+curl -4 -sS --max-time 60 -H "x-ytm-token: SEU_TOKEN" \
+  -H 'content-type: application/json' \
+  -d '{"videoId":"ID_DO_VIDEO","limit":50}' \
+  https://SEU_RELAY/relay/station
+```
+
+Resposta esperada: JSON com `tracks` e cinquenta faixas. Sem token, o relay responde 401.
+
 Testes locais da skill:
 
 ```bash
@@ -84,6 +101,9 @@ cd lambda && npm test
 - O manifesto local pode ficar diferente do projeto clonado. Confira os dois antes de um deploy.
 - A saída do comando de estado contém um endereço temporário de login. Nunca cole essa saída no chat.
 - O binário do yt-dlp pode ser grande demais para certos guardas de terminal. Importe o arquivo como zipapp em Python quando isto acontecer.
+- Uma busca por título devolve várias versões do mesmo som. Ela não serve como estação.
+- A lista de rádio do YouTube Music com prefixo `RDAMVM` falha com “tipo de lista não visível”. Use a lista comum com prefixo `RD`.
+- Salvar o índice da fila antes do início da faixa faz pular músicas. Leia o índice do token em `PlaybackStarted`.
 
 ## Matriz de erros
 
@@ -98,6 +118,8 @@ cd lambda && npm test
 | Sem áudio após um minuto | Arquivo truncado | Confira o tamanho total baixado |
 | Busca vazia | Chave de API ausente | Preencha `YOUTUBE_API_KEY` |
 | Relay morre após reinício | Processo temporário | Transforme em serviço do sistema |
+| Estação para no fim da lista | Renovação falhou ou `station.py` ausente | Teste o endpoint `/station` no relay |
+| Estação repete a faixa | Fila curta de busca comum | Use a frase de estação |
 
 ## Checklist final
 
@@ -110,3 +132,5 @@ cd lambda && npm test
 - [ ] Nenhum segredo no repositório.
 - [ ] Teste no Echo Pop registrado.
 - [ ] Outros aparelhos marcados como não testados.
+- [ ] Endpoint `/station` devolve cinquenta faixas.
+- [ ] Índice da fila avançado no início da faixa.
