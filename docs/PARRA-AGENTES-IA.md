@@ -1,0 +1,93 @@
+# Guia curto para agentes de IA
+
+Use este guia quando precisar montar, consertar ou explicar a skill Mytube.
+
+## Estado conhecido
+
+- Skill pessoal, Alexa-hosted, em português do Brasil.
+- Nome de chamada: duas palavras. Uma palavra só é roteada para música embutida.
+- Echo Pop testado e funcionando. Outros aparelhos ainda não testados.
+- A skill não está publicada no catálogo. Mantenha assim.
+- Relay e proxy rodam como processos temporários. Se a máquina reiniciar, param.
+
+## Regras de ouro
+
+1. Não escreva token, chave, identificador de conta, endereço de rede ou dado pessoal em arquivo versionado.
+2. Não publique a skill no catálogo sem pedido explícito.
+3. Não use agendamento externo. Use apenas agendamento da própria plataforma do agente.
+4. Não troque o resolvedor por uma versão que rode dentro da Lambda. O endereço da nuvem é bloqueado.
+5. Não confie no simulador para reprodução. Teste o endereço do áudio diretamente.
+
+## Ordem de trabalho
+
+1. Leia o estado atual antes de mexer. Confirme o deploy e o modelo.
+2. Confirme que a interface Audio Player está ligada no manifesto e no console.
+3. Confirme que o nome de chamada tem duas palavras e reconstrua o modelo.
+4. Confirme que a resposta fala uma frase curta junto com o diretivo de áudio.
+5. Confirme que a URL entregue ao Echo aponta para o relay, não para o YouTube.
+6. Teste o relay com `curl -r 0-` e com um offset no meio do arquivo.
+7. Confirme status 206, tipo de conteúdo de áudio e tamanho total correto.
+8. Só então peça um teste no aparelho.
+
+## Comandos de verificação
+
+Status do deploy e do modelo, filtrando campos de estado:
+
+```bash
+ask smapi get-skill-status -s SEU_SKILL_ID
+```
+
+Teste do áudio como o aparelho pede:
+
+```bash
+curl -4 -sS -D - -o /dev/null -r 0- \
+  https://SEU_RELAY/relay/stream?videoId=ID_DO_VIDEO
+```
+
+Teste de um trecho no meio:
+
+```bash
+curl -4 -sS -D - -o /dev/null -r 2000000-2000099 \
+  https://SEU_RELAY/relay/stream?videoId=ID_DO_VIDEO
+```
+
+Resposta esperada: `HTTP/2 206`, `content-type: audio/mp4`, `content-range` com o tamanho total do arquivo.
+
+Testes locais da skill:
+
+```bash
+cd lambda && npm test
+```
+
+## Armadilhas já descobertas
+
+- A URL da API interna do YouTube serve só o primeiro megabyte. Com `Range: bytes=0-`, ela responde 403. Isto deixa o Echo em silêncio.
+- O resolvedor com yt-dlp devolve uma URL que aceita o arquivo inteiro em qualquer offset. Cacheie por cerca de quatro horas.
+- O relay precisa responder HEAD. Um 401 no HEAD bloqueia o aparelho antes do GET.
+- O manifesto local pode ficar diferente do projeto clonado. Confira os dois antes de um deploy.
+- A saída do comando de estado contém um endereço temporário de login. Nunca cole essa saída no chat.
+- O binário do yt-dlp pode ser grande demais para certos guardas de terminal. Importe o arquivo como zipapp em Python quando isto acontecer.
+
+## Matriz de erros
+
+| Erro | Causa | Ação |
+|---|---|---|
+| `Invalid Directive` no aparelho | Audio Player não declarado | Ative a interface e rode o build |
+| Pedido vai para outro serviço | Nome de chamada curto | Use duas palavras |
+| Nenhuma mensagem no aplicativo | Falta fala na resposta | Inclua uma frase com o título |
+| Stream responde 403 | URL limitada da API interna | Use yt-dlp no relay |
+| Stream responde 401 | Token divergente | Alinhe `YTM_TOKEN` |
+| Sem áudio após um minuto | Arquivo truncado | Confira o tamanho total baixado |
+| Busca vazia | Chave de API ausente | Preencha `YOUTUBE_API_KEY` |
+| Relay morre após reinício | Processo temporário | Transforme em serviço do sistema |
+
+## Checklist final
+
+- [ ] Deploy e modelo com estado de sucesso.
+- [ ] Audio Player presente no manifesto.
+- [ ] Nome de chamada com duas palavras.
+- [ ] Fala curta junto com o diretivo de áudio.
+- [ ] Stream com 206 em `bytes=0-` e em offset médio.
+- [ ] Nenhum segredo no repositório.
+- [ ] Teste no Echo Pop registrado.
+- [ ] Outros aparelhos marcados como não testados.
