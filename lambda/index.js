@@ -8,7 +8,10 @@ const persistenceAdapter = new S3PersistenceAdapter({
   bucketName: process.env.S3_PERSISTENCE_BUCKET || 'ytmusic-local-dev'
 });
 
-const EMPTY_STATE = { queue: [], index: 0, current: null, offsetMs: 0 };
+const EMPTY_STATE = {
+  queue: [], index: 0, current: null, offsetMs: 0,
+  station: false, seedId: null, refreshes: 0
+};
 
 async function loadState(handlerInput) {
   const attrs = await handlerInput.attributesManager.getPersistentAttributes();
@@ -17,7 +20,10 @@ async function loadState(handlerInput) {
     queue: Array.isArray(attrs.player.queue) ? attrs.player.queue : [],
     index: Number(attrs.player.index) || 0,
     current: attrs.player.current || null,
-    offsetMs: Number(attrs.player.offsetMs) || 0
+    offsetMs: Number(attrs.player.offsetMs) || 0,
+    station: Boolean(attrs.player.station),
+    seedId: attrs.player.seedId || null,
+    refreshes: Number(attrs.player.refreshes) || 0
   };
 }
 
@@ -52,12 +58,12 @@ function playDirective(state, behavior, offsetMs) {
   };
 }
 
-function playResponse(handlerInput, state, behavior, offsetMs) {
+function playResponse(handlerInput, state, behavior, offsetMs, speech) {
   const directive = playDirective(state, behavior, offsetMs);
   const builder = handlerInput.responseBuilder;
   if (directive) {
     const title = (state.current && state.current.title) || 'a música';
-    builder.speak(`Tocando ${title}.`);
+    builder.speak(speech || `Tocando ${title}.`);
     builder.addDirective(directive);
   } else {
     builder.speak('Não consegui carregar o áudio agora.');
@@ -122,7 +128,10 @@ const PlaySongIntentHandler = {
         queue: queue.length ? queue : [{ id: result.id, title: result.title, artist: result.artist }],
         index: 0,
         current: { ...result },
-        offsetMs: 0
+        offsetMs: 0,
+        station: false,
+        seedId: null,
+        refreshes: 0
       };
       await saveState(handlerInput, state);
       return playResponse(handlerInput, state);
@@ -159,12 +168,93 @@ const PlayArtistIntentHandler = {
   }
 };
 
+async function startStation(handlerInput, query, speechFor) {
+  try {
+    const result = await resolver.playQuery(query);
+    if (!result) {
+      return handlerInput.responseBuilder
+        .speak(`Não encontrei ${query}. Tente outro nome.`)
+        .getResponse();
+    }
+    let tracks = [];
+    try {
+      tracks = await resolver.stationFor(result.id, 50);
+    } catch (error) {
+      console.error('stationFor:', error.message);
+    }
+    const seed = { id: result.id, title: result.title, artist: result.artist };
+    if (!tracks.length) {
+      tracks = (result.queue || []).map(item => ({ id: item.id, title: item.title, artist: item.artist }));
+    }
+    if (!tracks.some(item => item.id === result.id)) tracks.unshift(seed);
+    const state = {
+      queue: tracks.slice(0, 50).map(item => ({ id: item.id, title: item.title, artist: item.artist })),
+      index: 0,
+      current: { ...result },
+      offsetMs: 0,
+      station: true,
+      seedId: result.id,
+      refreshes: 0
+    };
+    await saveState(handlerInput, state);
+    return playResponse(handlerInput, state, 'REPLACE_ALL', 0, speechFor(result));
+  } catch (error) {
+    console.error('startStation:', error.message);
+    return handlerInput.responseBuilder
+      .speak('Não consegui montar a estação agora. Tente de novo em instantes.')
+      .getResponse();
+  }
+}
+
+const StationFromSongIntentHandler = {
+  canHandle: isIntent('StationFromSongIntent'),
+  async handle(handlerInput) {
+    const slots = handlerInput.requestEnvelope.request.intent.slots || {};
+    const song = (slots.song && slots.song.value) || Alexa.getSlotValue(handlerInput.requestEnvelope, 'song');
+    if (!song) {
+      return handlerInput.responseBuilder
+        .speak('Com qual música você quer começar a estação?')
+        .reprompt('Diga o nome da música.')
+        .getResponse();
+    }
+    return startStation(handlerInput, song, track => `Estação com ${track.title}.`);
+  }
+};
+
+const StationFromArtistIntentHandler = {
+  canHandle: isIntent('StationFromArtistIntent'),
+  async handle(handlerInput) {
+    const slots = handlerInput.requestEnvelope.request.intent.slots || {};
+    const artist = (slots.artist && slots.artist.value) || Alexa.getSlotValue(handlerInput.requestEnvelope, 'artist');
+    if (!artist) {
+      return handlerInput.responseBuilder
+        .speak('De qual artista você quer a estação?')
+        .reprompt('Diga o nome do artista.')
+        .getResponse();
+    }
+    return startStation(handlerInput, artist, () => `Estação de ${artist}.`);
+  }
+};
+
 const PauseIntentHandler = {
-  canHandle: isOneOfIntents(['AMAZON.PauseIntent', 'AMAZON.StopIntent', 'AMAZON.CancelIntent']),
+  canHandle: isOneOfIntents(['AMAZON.PauseIntent']),
   async handle(handlerInput) {
     return handlerInput.responseBuilder
       .addDirective({ type: 'AudioPlayer.Stop' })
       .speak('Pausado.')
+      .withShouldEndSession(true)
+      .getResponse();
+  }
+};
+
+const StopIntentHandler = {
+  canHandle: isOneOfIntents(['AMAZON.StopIntent', 'AMAZON.CancelIntent']),
+  async handle(handlerInput) {
+    const state = await loadState(handlerInput);
+    await saveState(handlerInput, { ...EMPTY_STATE, offsetMs: state.offsetMs });
+    return handlerInput.responseBuilder
+      .addDirective({ type: 'AudioPlayer.Stop' })
+      .speak('Pronto.')
       .withShouldEndSession(true)
       .getResponse();
   }
@@ -234,7 +324,7 @@ const HelpIntentHandler = {
   canHandle: isOneOfIntents(['AMAZON.HelpIntent']),
   async handle(handlerInput) {
     return handlerInput.responseBuilder
-      .speak('Diga, por exemplo, tocar Shape of You de Ed Sheeran. Você também pode pedir a próxima, a anterior ou pausar.')
+      .speak('Diga, por exemplo, tocar Shape of You de Ed Sheeran, ou criar uma estação com essa música. Você também pode pedir a próxima, a anterior ou pausar.')
       .reprompt('Que música você quer ouvir?')
       .getResponse();
   }
@@ -271,6 +361,23 @@ const PlaybackControllerHandler = {
   }
 };
 
+async function enqueueAt(handlerInput, state, index) {
+  const item = state.queue[index];
+  if (!item) return null;
+  const resolved = await resolver.resolveTrack(item.id);
+  const next = { ...state, current: { ...resolved } };
+  await saveState(handlerInput, next);
+  return playDirective({ ...next, index }, 'ENQUEUE', 0);
+}
+
+function enqueueResponse(handlerInput, directive) {
+  if (!directive) return {};
+  return handlerInput.responseBuilder
+    .addDirective(directive)
+    .withShouldEndSession(true)
+    .getResponse();
+}
+
 const AudioPlayerHandler = {
   canHandle(handlerInput) {
     return handlerInput.requestEnvelope.request.type.startsWith('AudioPlayer.');
@@ -280,7 +387,20 @@ const AudioPlayerHandler = {
     const state = await loadState(handlerInput);
 
     if (request.type === 'AudioPlayer.PlaybackStarted') {
-      await saveState(handlerInput, { ...state, offsetMs: 0 });
+      const parts = String(request.token || '').split(':');
+      const tokenIndex = parts.length > 1 ? Number(parts[1]) : NaN;
+      const index = Number.isFinite(tokenIndex) ? tokenIndex : state.index;
+      let current = state.current;
+      const item = state.queue[index];
+      if (item && (!current || current.id !== item.id)) {
+        try {
+          current = await resolver.resolveTrack(item.id);
+        } catch (error) {
+          console.error('PlaybackStarted resolve:', error.message);
+          current = { ...item };
+        }
+      }
+      await saveState(handlerInput, { ...state, index, current, offsetMs: 0 });
       return {};
     }
 
@@ -293,26 +413,43 @@ const AudioPlayerHandler = {
     }
 
     if (request.type === 'AudioPlayer.PlaybackNearlyFinished') {
-      if (!state.queue.length || state.index + 1 >= state.queue.length) return {};
-      const item = state.queue[state.index + 1];
+      const nextIndex = state.index + 1;
+      if (nextIndex < state.queue.length) {
+        try {
+          return enqueueResponse(handlerInput, await enqueueAt(handlerInput, state, nextIndex));
+        } catch (error) {
+          console.error('ENQUEUE:', error.message);
+          return {};
+        }
+      }
+      if (!state.station || !state.seedId || state.refreshes >= 4) return {};
       try {
-        const resolved = await resolver.resolveTrack(item.id);
-        const next = { ...state, index: state.index + 1, current: { ...resolved } };
-        await saveState(handlerInput, next);
-        const directive = playDirective(next, 'ENQUEUE', 0);
-        if (!directive) return {};
-        return handlerInput.responseBuilder
-          .addDirective(directive)
-          .withShouldEndSession(true)
-          .getResponse();
+        const tracks = await resolver.stationFor(state.seedId, 50);
+        if (!tracks.length) return {};
+        const refreshed = {
+          ...state,
+          queue: tracks.slice(0, 50).map(item => ({ id: item.id, title: item.title, artist: item.artist })),
+          index: -1,
+          refreshes: state.refreshes + 1
+        };
+        return enqueueResponse(handlerInput, await enqueueAt(handlerInput, refreshed, 0));
       } catch (error) {
-        console.error('ENQUEUE:', error.message);
+        console.error('STATION refresh:', error.message);
         return {};
       }
     }
 
     if (request.type === 'AudioPlayer.PlaybackFailed') {
       console.error('PlaybackFailed:', request.error && request.error.message);
+      if (state.station) {
+        return AudioPlayerHandler.handle({
+          ...handlerInput,
+          requestEnvelope: {
+            ...handlerInput.requestEnvelope,
+            request: { ...request, type: 'AudioPlayer.PlaybackNearlyFinished' }
+          }
+        });
+      }
       return {};
     }
 
@@ -338,7 +475,10 @@ function buildBuilder(adapter) {
       LaunchRequestHandler,
       PlaySongIntentHandler,
       PlayArtistIntentHandler,
+      StationFromSongIntentHandler,
+      StationFromArtistIntentHandler,
       PauseIntentHandler,
+      StopIntentHandler,
       ResumeIntentHandler,
       NextIntentHandler,
       PreviousIntentHandler,
