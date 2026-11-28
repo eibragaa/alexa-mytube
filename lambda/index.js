@@ -112,29 +112,7 @@ const PlaySongIntentHandler = {
     }
 
     try {
-      const result = await resolver.playQuery(song);
-      if (!result) {
-        return handlerInput.responseBuilder
-          .speak(`Não encontrei ${song} no YouTube Music. Tente outro nome.`)
-          .getResponse();
-      }
-
-      const queue = (result.queue || []).map(item => ({
-        id: item.id,
-        title: item.title,
-        artist: item.artist
-      }));
-      const state = {
-        queue: queue.length ? queue : [{ id: result.id, title: result.title, artist: result.artist }],
-        index: 0,
-        current: { ...result },
-        offsetMs: 0,
-        station: false,
-        seedId: null,
-        refreshes: 0
-      };
-      await saveState(handlerInput, state);
-      return playResponse(handlerInput, state);
+      return await startStation(handlerInput, song, track => `Tocando ${track.title}. Estação criada.`);
     } catch (error) {
       console.error('PlaySongIntent:', error.message);
       return handlerInput.responseBuilder
@@ -324,7 +302,7 @@ const HelpIntentHandler = {
   canHandle: isOneOfIntents(['AMAZON.HelpIntent']),
   async handle(handlerInput) {
     return handlerInput.responseBuilder
-      .speak('Diga, por exemplo, tocar Shape of You de Ed Sheeran, ou criar uma estação com essa música. Você também pode pedir a próxima, a anterior ou pausar.')
+      .speak('Diga, por exemplo, tocar Shape of You. A skill cria uma estação automaticamente. Você também pode pedir uma estação de um artista, além da próxima, da anterior ou pausar.')
       .reprompt('Que música você quer ouvir?')
       .getResponse();
   }

@@ -89,8 +89,10 @@ test('PlaySongIntent toca e salva fila', async () => {
   assert.strictEqual(directive.playBehavior, 'REPLACE_ALL');
   assert.ok(directive.audioItem.stream.url.startsWith('https://'));
   assert.ok(directive.audioItem.stream.token.startsWith('vid1:'));
+  assert.ok(response.response.outputSpeech.ssml.includes('Estação criada'));
   const attrs = await adapter.getAttributes(envelope({ type: 'LaunchRequest' }));
-  assert.strictEqual(attrs.player.queue.length, 2);
+  assert.strictEqual(attrs.player.queue.length, 3);
+  assert.strictEqual(attrs.player.station, true);
   assert.strictEqual(attrs.player.index, 0);
 });
 
@@ -103,7 +105,7 @@ test('AMAZON.NextIntent avança na fila', async () => {
   const response = await skill.invoke(intent('AMAZON.NextIntent'), {});
   const directive = response.response.directives.find(d => d.type === 'AudioPlayer.Play');
   assert.ok(directive, 'próxima não tocou');
-  assert.ok(directive.audioItem.stream.token.startsWith('vid2:'));
+  assert.ok(directive.audioItem.stream.token.startsWith('station2:1'));
 });
 
 test('PlaybackNearlyFinished enfileira próxima', async () => {
